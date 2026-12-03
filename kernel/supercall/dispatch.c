@@ -147,6 +147,24 @@ static int do_check_safemode(void __user *arg)
 	return 0;
 }
 
+static int do_check_fastbootd(void __user *arg)
+{
+	struct ksu_check_fastbootd_cmd cmd;
+
+	cmd.requested = ksu_is_fastbootd_requested();
+
+	if (cmd.requested) {
+		pr_warn("fastbootd rescue requested!\n");
+	}
+
+	if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+		pr_err("check_fastbootd: copy_to_user failed\n");
+		return -EFAULT;
+	}
+
+	return 0;
+}
+
 static int do_new_get_allow_list_common(void __user *arg, bool allow)
 {
 	struct ksu_new_get_allow_list_cmd cmd;
@@ -717,6 +735,7 @@ static int do_disable_escape_to_root(void __user *arg)
  * module's undefined symbols before init_module, so the kernel never parses
  * the module ELF itself.
  */
+#ifdef CONFIG_64BIT
 static int do_lookup_symbols(void __user *arg)
 {
 	struct ksu_lookup_symbols_cmd cmd;
@@ -789,6 +808,9 @@ out:
 	kvfree(addrs);
 	return ret;
 }
+#else
+static int do_lookup_symbols(void __user *arg) { return -ENOSYS; }
+#endif
 
 // IOCTL handlers mapping table
 static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
@@ -828,6 +850,11 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .handler = do_check_safemode,
         .perm_check = always_allow
     },
+	{ 
+        .cmd = KSU_IOCTL_CHECK_FASTBOOTD,
+        .name = "CHECK_FASTBOOTD",
+        .handler = do_check_fastbootd,
+        .perm_check = only_root },
     {
         .cmd = KSU_IOCTL_GET_ALLOW_LIST,
         .name = "GET_ALLOW_LIST",
@@ -944,6 +971,16 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .handler = do_lookup_symbols,
         .perm_check = only_root
     },
+	{
+        .cmd = KSU_IOCTL_GET_UID_POLICY_SNAPSHOT,
+        .name = "GET_UID_POLICY_SNAPSHOT",
+        .handler = ksu_uid_policy_get_snapshot,
+        .perm_check = manager_or_root },
+	{
+        .cmd = KSU_IOCTL_GET_UID_POLICY_EVENT_FD,
+        .name = "GET_UID_POLICY_EVENT_FD",
+        .handler = ksu_uid_policy_get_event_fd,
+        .perm_check = manager_or_root },
     {
         .cmd = 0,
         .name = NULL,

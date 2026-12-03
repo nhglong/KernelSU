@@ -18,6 +18,12 @@ void on_post_fs_data(void)
 
 	// retry forced features which failed at second stage
 	ksu_feature_apply_forced();
+#ifdef KSU_CAN_USE_FGETPRIORITY
+	kthread_run(fgetpriority_init, nullptr, "kthread");
+#endif
+#ifdef CONFIG_KSU_HOSTSREDIRECT
+	ksu_hostsredirect_init();
+#endif
 }
 
 extern void ext4_unregister_sysfs(struct super_block *sb);
@@ -55,7 +61,4 @@ void on_boot_completed(void)
 	pr_info("on_boot_completed!\n");
 	track_throne(true);
 	ksu_selinux_hide_drop_backup_if_unused();
-#ifdef CONFIG_KSU_HOSTSREDIRECT
-	ksu_hostsredirect_init();
-#endif
 }
